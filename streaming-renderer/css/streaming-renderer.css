@@ -1,0 +1,242 @@
+/* ========================================
+   streaming-renderer — 基础样式
+   用户按需引入：<link rel="stylesheet" href="css/streaming-renderer.css">
+   ======================================== */
+
+/* ── 消息容器 ── */
+.sr-container {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.6;
+  color: #1a1a1a;
+  padding: 16px;
+}
+
+/* ── Markdown 排版 ── */
+.sr-markdown p {
+  margin: 0.5em 0;
+}
+.sr-markdown h1, .sr-markdown h2, .sr-markdown h3,
+.sr-markdown h4, .sr-markdown h5, .sr-markdown h6 {
+  margin: 1em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.sr-markdown h1 { font-size: 1.5em; }
+.sr-markdown h2 { font-size: 1.3em; }
+.sr-markdown h3 { font-size: 1.15em; }
+.sr-markdown ul, .sr-markdown ol {
+  padding-left: 1.5em;
+  margin: 0.5em 0;
+}
+.sr-markdown li { margin: 0.25em 0; }
+.sr-markdown blockquote {
+  border-left: 3px solid #ddd;
+  margin: 0.5em 0;
+  padding: 0.25em 1em;
+  color: #555;
+}
+.sr-markdown table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.5em 0;
+}
+.sr-markdown th, .sr-markdown td {
+  border: 1px solid #ddd;
+  padding: 6px 10px;
+  text-align: left;
+}
+.sr-markdown th {
+  background: #f5f5f5;
+  font-weight: 600;
+}
+.sr-markdown a { color: #1677ff; }
+.sr-markdown code {
+  background: #f0f0f0;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 0.9em;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+}
+.sr-markdown pre {
+  background: #f5f5f5;
+  padding: 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+.sr-markdown pre code {
+  background: none;
+  padding: 0;
+}
+
+/* ── Card 包裹器 ── */
+.sr-card {
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  margin: 12px 0;
+  overflow: hidden;
+}
+.sr-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 12px;
+  background: #f8f9fa;
+  border-bottom: 1px solid #e0e0e0;
+  font-size: 0.85em;
+}
+.sr-card-label {
+  font-weight: 600;
+  color: #555;
+  text-transform: uppercase;
+  font-size: 0.8em;
+  letter-spacing: 0.5px;
+}
+.sr-card-toolbar {
+  display: flex;
+  gap: 4px;
+}
+.sr-card-btn {
+  background: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.9em;
+  color: #666;
+}
+.sr-card-btn:hover {
+  background: #e8e8e8;
+  border-color: #ccc;
+}
+.sr-card-body {
+  padding: 0;
+  overflow-x: auto;
+}
+.sr-card-body pre {
+  margin: 0;
+  padding: 12px;
+  background: #1e1e1e;
+  color: #d4d4d4;
+  overflow-x: auto;
+}
+.sr-card-body code {
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 0.9em;
+}
+
+/* ── Thinking 块 ── */
+.sr-thinking {
+  margin: 8px 0;
+  border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  background: #fafafa;
+}
+.sr-thinking summary {
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 0.9em;
+  color: #666;
+  user-select: none;
+}
+.sr-thinking summary:hover {
+  background: #f0f0f0;
+}
+.sr-thinking-label {
+  font-weight: 500;
+}
+.sr-thinking-duration {
+  color: #999;
+  margin-left: 4px;
+}
+.sr-thinking-content {
+  padding: 8px 12px 12px;
+  border-top: 1px solid #e8e8e8;
+  font-size: 0.9em;
+}
+
+/* ── 异步加载占位符 ── */
+.sr-async-placeholder {
+  padding: 24px;
+  text-align: center;
+  color: #999;
+  background: #fafafa;
+  border: 1px dashed #ddd;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+.sr-async-placeholder.sr-error {
+  color: #d32f2f;
+  border-color: #ffcdd2;
+  background: #fff5f5;
+}
+
+/* ── Tool Call ── */
+.sr-tool-call {
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  margin: 8px 0;
+  overflow: hidden;
+}
+.sr-tool-call-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #f8f9fa;
+  border-bottom: 1px solid #e0e0e0;
+}
+.sr-tool-call-status {
+  font-size: 1em;
+}
+.sr-tool-call-name {
+  font-weight: 600;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 0.9em;
+}
+.sr-tool-call-args {
+  padding: 8px 12px;
+  background: #1e1e1e;
+  color: #d4d4d4;
+  font-size: 0.85em;
+}
+.sr-tool-call-args pre {
+  margin: 0;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+}
+.sr-tool-call-args .sr-card-btn {
+  margin-top: 8px;
+  color: #888;
+  border: 1px solid #444;
+}
+
+/* ── Tool Result ── */
+.sr-tool-result {
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  margin: 8px 0;
+  overflow: hidden;
+}
+.sr-tool-result-label {
+  padding: 6px 12px;
+  background: #f0fff0;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: #2e7d32;
+  border-bottom: 1px solid #e0e0e0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.sr-tool-result-body {
+  padding: 12px;
+  font-size: 0.9em;
+}
+.sr-tool-result-json {
+  background: #1e1e1e;
+  color: #d4d4d4;
+  padding: 12px;
+  border-radius: 4px;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 0.85em;
+  overflow-x: auto;
+  margin: 0;
+}
