@@ -44,6 +44,7 @@ export function echartsPlugin(options?: EChartsPluginOptions): Plugin {
         // 包裹成卡片
         const card = createCardWrapper({
           label: 'echarts',
+          cardType: 'echarts',
           content: chartContainer,
           showDownload: true,
           downloadContent: () => chartContainer.querySelector('canvas')?.toDataURL('image/png') || '',
@@ -51,11 +52,16 @@ export function echartsPlugin(options?: EChartsPluginOptions): Plugin {
 
         // 返回卡片后，DomController 会通过 .then() 微任务将其插入 DOM。
         // 下一个 rAF 触发时卡片已在 DOM 中，此时初始化图表。
-        // 用 MutationObserver 检测 DOM 连接状态，确保在插入后立即初始化。
+        // 轮询 isConnected 直到插入，设置上限防止 abort 后永久等待。
+        let retries = 0
+        const MAX_RETRIES = 50 // ~800ms at 60fps
         const initChart = () => {
           if (!chartContainer.isConnected) {
-            // 尚未插入 DOM，等待下一个 rAF
-            requestAnimationFrame(initChart)
+            if (++retries < MAX_RETRIES) {
+              requestAnimationFrame(initChart)
+            } else {
+              console.warn('[ECharts] Chart container never inserted into DOM, giving up')
+            }
             return
           }
 
@@ -102,6 +108,7 @@ export function echartsPlugin(options?: EChartsPluginOptions): Plugin {
         errorDiv.innerHTML = `<p>⚠️ 图表渲染失败: ${(err as Error).message}</p><pre>${escapeHtml(block.source)}</pre>`
         return createCardWrapper({
           label: 'echarts (error)',
+          cardType: 'echarts',
           content: errorDiv,
         })
       }

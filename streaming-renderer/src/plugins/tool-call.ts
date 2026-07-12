@@ -2,6 +2,8 @@
  * tool-call.ts — 工具调用卡片渲染器插件
  *
  * 展示工具名 + 参数（短参数内联、长参数折叠），带状态图标。
+ *
+ * 安全策略：arguments 严格使用 textContent 渲染，绝无 eval/Function/innerHTML。
  */
 
 import type { Plugin, Block } from '../types'

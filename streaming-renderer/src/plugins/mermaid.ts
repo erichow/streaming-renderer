@@ -8,6 +8,7 @@
 
 import type { Plugin, Block } from '../types'
 import { createCardWrapper } from '../shared/card-wrapper'
+import { sanitizeHtml, SVG_ALLOWED_TAGS, SVG_ALLOWED_ATTRS } from '../shared/sanitize'
 
 export interface MermaidPluginOptions {
   theme?: string
@@ -24,6 +25,14 @@ export function mermaidPlugin(options?: MermaidPluginOptions): Plugin {
       placeholder.textContent = '⏳ 渲染 Mermaid 图表...'
       placeholder.className = 'sr-mermaid-loading'
 
+      // 安全校验：拒绝含 <script / <iframe / onerror= 等危险标签的输入
+      if (/<script\b|<iframe\b|on\w+\s*=/i.test(block.source)) {
+        const errorDiv = document.createElement('div')
+        errorDiv.className = 'sr-mermaid-error'
+        errorDiv.innerHTML = `<p>⚠️ 图表内容包含不安全标签，已拒绝渲染</p>`
+        return createCardWrapper({ label: 'mermaid (blocked)', cardType: 'mermaid', content: errorDiv })
+      }
+
       try {
         const mermaidMod = await import('mermaid')
         const mr = (mermaidMod.default || mermaidMod) as any
@@ -32,18 +41,26 @@ export function mermaidPlugin(options?: MermaidPluginOptions): Plugin {
         mr.initialize({
           theme: opts.theme,
           startOnLoad: false,
+          securityLevel: 'strict',
+          // 禁用 HTML 标签，让 mermaid 使用 SVG <text> 元素代替 <foreignObject>。
+          // <foreignObject> 内的 XHTML 命名空间元素会被 DOMPurify 剥离，
+          // 而 <text> + <tspan> 已包含在 sanitize 白名单中。
+          htmlLabels: false,
         })
 
         const id = `mermaid-${block.id.replace(/[^a-zA-Z0-9]/g, '-')}`
         const { svg } = await mr.render(id, block.source)
 
-        // 渲染 SVG
+        // 渲染 SVG，经过 DOMPurify 清理
         const svgContainer = document.createElement('div')
-        svgContainer.innerHTML = svg
-        const svgEl = svgContainer.firstElementChild as SVGElement
+        svgContainer.innerHTML = sanitizeHtml(svg, {
+          extraAllowedTags: SVG_ALLOWED_TAGS,
+          extraAllowedAttrs: SVG_ALLOWED_ATTRS,
+        })
 
         return createCardWrapper({
           label: 'mermaid',
+          cardType: 'mermaid',
           content: svgContainer,
           showDownload: true,
           downloadContent: () => svg,
@@ -55,6 +72,7 @@ export function mermaidPlugin(options?: MermaidPluginOptions): Plugin {
         errorDiv.innerHTML = `<p>⚠️ 图表渲染失败</p><pre>${escapeHtml(block.source)}</pre>`
         return createCardWrapper({
           label: 'mermaid (error)',
+          cardType: 'mermaid',
           content: errorDiv,
         })
       }

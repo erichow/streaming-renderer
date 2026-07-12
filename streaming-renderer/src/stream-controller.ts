@@ -23,6 +23,8 @@ export class StreamController {
   private reasoningBuf = ''
   /** tool_calls 按 index 聚合 */
   private toolCallBuf = new Map<number, PendingToolCall>()
+  /** 当前对话轮次（自增，reset 不清零，用于 thinking block id 去重） */
+  private turnIndex = 0
   /** 标记当前是否在推理阶段 */
   private reasoningActive = false
   /** 推理开始时间戳（ms），用于计算耗时 */
@@ -111,6 +113,15 @@ export class StreamController {
     // reasoningBuf 由 flushReasoning() 在 content 到达时清空。
   }
 
+  /** 中止当前流式传输（取消 rAF，不清空缓冲，不重置状态） */
+  stop(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId)
+      this.rafId = null
+    }
+    this.pendingFlush = false
+  }
+
   /** 重置所有状态（新对话） */
   reset(): void {
     this.clearTextBuffers()
@@ -118,11 +129,8 @@ export class StreamController {
     this.reasoningActive = false
     this.reasoningStartTime = 0
     this.contentStarted = false
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId)
-      this.rafId = null
-    }
-    this.pendingFlush = false
+    this.stop()
+    this.turnIndex++
   }
 
   /** 获取当前 content buffer 内容（给 IncrementalParser 用） */
@@ -150,7 +158,7 @@ export class StreamController {
 
   private makeThinkingBlock(text: string, isComplete: boolean): Block {
     return {
-      id: 'thinking', // 固定 id，确保同一次对话中推理块始终更新同一个 DOM 元素
+      id: `thinking-${this.turnIndex}`, // 带轮次的 id，避免多轮历史中 thinking block 意外覆盖
       type: 'thinking',
       isComplete,
       source: text,

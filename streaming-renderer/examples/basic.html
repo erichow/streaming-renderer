@@ -69,7 +69,17 @@
       .use(mermaidPlugin())
       .use(echartsPlugin())
 
-    // ── 模拟流式输出 ──
+    // ── 辅助：将文本按 token 粒度拆分（模拟真实 SSE 流，每次 yield 1~3 个字符） ──
+    function* tokenize(text, maxLen = 3) {
+      let i = 0
+      while (i < text.length) {
+        const len = Math.min(maxLen, text.length - i)
+        yield text.slice(i, i + len)
+        i += len
+      }
+    }
+
+    // ── 模拟流式输出：按语义组织事件，但内容自动拆分为 token 级 delta ──
     const simulateStream = [
       { reasoning_content: '让我思考一下这个问题...\n\n首先需要理解用户的需求，然后找到合适的解决方案。\n\n我打算从以下几个方面入手：\n1. 分析问题\n2. 设计方案\n3. 实现代码' },
       { content: '好的，我来帮你解决这个问题。\n\n' },
@@ -87,25 +97,50 @@
       { content: '以上就是完整的方案设计。还有什么需要补充的吗？', finish_reason: 'stop' },
     ]
 
+    // 展开为 token 级别的 delta 序列
+    function expandToTokenDeltas(events) {
+      const deltas = []
+      for (const event of events) {
+        if (event.content != null) {
+          for (const token of tokenize(event.content)) {
+            deltas.push({ content: token })
+          }
+          // finish_reason 跟随最后一个 content token
+          if (event.finish_reason) {
+            deltas[deltas.length - 1].finish_reason = event.finish_reason
+          }
+        } else if (event.reasoning_content != null) {
+          for (const token of tokenize(event.reasoning_content)) {
+            deltas.push({ reasoning_content: token })
+          }
+        } else {
+          deltas.push(event)
+        }
+      }
+      return deltas
+    }
+
+    let tokenDeltas = []
     let streamIndex = 0
     let streamTimer = null
 
     document.getElementById('btnSimulate').addEventListener('click', () => {
       if (streamTimer) return
       streamIndex = 0
+      tokenDeltas = expandToTokenDeltas(simulateStream)
 
       const tick = () => {
-        if (streamIndex >= simulateStream.length) {
+        if (streamIndex >= tokenDeltas.length) {
           clearInterval(streamTimer)
           streamTimer = null
           return
         }
-        renderer.handleSSEEvent(simulateStream[streamIndex])
+        renderer.handleSSEEvent(tokenDeltas[streamIndex])
         streamIndex++
       }
 
       tick()
-      streamTimer = setInterval(tick, 600)
+      streamTimer = setInterval(tick, 30) // 30ms ≈ 真实 SSE token 到达间隔
     })
 
     // ── 重置 ──

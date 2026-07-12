@@ -32,3 +32,8 @@ The system SHALL show the current status of each tool call.
 - **WHEN** multiple tool_calls arrive in one delta
 - **THEN** each SHALL be rendered as a separate card
 - **THEN** they SHALL be ordered by their index
+
+#### Scenario: Security — display only, no execution
+- **WHEN** tool_call arguments contain executable-looking content (function calls, code blocks)
+- **THEN** the arguments SHALL be rendered as plain text without any `eval()` or code execution
+- **THEN** arguments SHALL NOT be interpreted as JavaScript, shell commands, or any runtime code

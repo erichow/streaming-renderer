@@ -56,9 +56,20 @@ renderer
   .use(codeHighlightPlugin())
   .use(thinkingPlugin())
 
-// 模拟流式输入
-renderer.handleSSEEvent({ reasoning_content: '思考中...' })
-renderer.handleSSEEvent({ content: '# Hello\n\nWorld!' })
+// 模拟流式输入 — 真实场景下每个 SSE delta 只含 1~2 个 token，高频到达
+async function simulate(renderer) {
+  // reasoning_content 逐 token 到达
+  for (const t of ['我', '在', '思考', '…']) {
+    renderer.handleSSEEvent({ reasoning_content: t })
+    await new Promise(r => setTimeout(r, 30))
+  }
+  // content 逐 token 到达
+  for (const t of ['#', ' Hello', '\n\n', 'World', '!']) {
+    renderer.handleSSEEvent({ content: t })
+    await new Promise(r => setTimeout(r, 30))
+  }
+}
+simulate(renderer)
 
 // 重置
 renderer.reset()

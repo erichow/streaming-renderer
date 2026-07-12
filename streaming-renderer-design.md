@@ -22,12 +22,12 @@
 
 | # | 挑战 | 说明 |
 |---|------|------|
-| 1 | **流式输入 vs 块级语法** | Markdown 的代码块（fence）、表格等在流未完成时语法不完整，直接解析会"闪烁"或错误渲染 |
-| 2 | **增量渲染性能** | 每个 token 触发完整 Markdown 解析 + DOM 更新会卡死，需要节流缓冲 |
-| 3 | **异构内容生命周期** | 普通文本/代码高亮/Mermaid/ECharts/推理/工具调用的渲染时机和代价各不相同 |
-| 4 | **多来源 block 混合排序** | SSE 协议事件（reasoning / tool_calls）和 Markdown 文本内容是两类数据源，需要按到达顺序交织插入 DOM |
-| 5 | **安全性** | 模型输出可能包含 XSS，所有渲染内容必须经过安全过滤 |
-| 6 | **流中断 & 资源清理** | 用户中止生成、SSE 断连或切换对话时，需中止进行中的异步渲染（Mermaid/ECharts）、清理占位符、丢弃未闭合的半成品 block |
+| 1 | **流式输入按 token 渲染** | 模型输出逐 token 流式到达，引擎必须实时增量渲染 UI，不能等完整响应。这引出两个核心子问题：① **块级语法不完整** — 代码块（fence）、表格等在流未完成时语法不完整，直接解析会"闪烁"或错误渲染；② **增量渲染性能** — 每个 token 触发完整 Markdown 解析 + DOM 更新会卡死，需要节流缓冲 |
+| 2 | **异构内容生命周期** | 普通文本/代码高亮/Mermaid/ECharts/推理/工具调用的渲染时机和代价各不相同 |
+| 3 | **多来源 block 混合排序** | SSE 协议事件（reasoning / tool_calls）和 Markdown 文本内容是两类数据源，需要按到达顺序交织插入 DOM |
+| 4 | **安全性** | 模型输出可能包含 XSS，所有渲染内容必须经过安全过滤 |
+| 5 | **流中断 & 资源清理** | 用户中止生成、SSE 断连或切换对话时，需中止进行中的异步渲染（Mermaid/ECharts）、清理占位符、丢弃未闭合的半成品 block |
+| 6 | **异步渲染块的视觉闪烁** | Mermaid（SVG）和 ECharts（Canvas）是异步渲染：先插占位符，渲染完成后替换。这个替换过程可能导致：① **布局跳变** — 占位符高度与实际 SVG/Canvas 不一致，替换瞬间页面抖动（CLS）；② **样式割裂** — 占位符（骨架屏/spinner）与 Card 容器风格不统一，过渡生硬；③ **连续抖动** — 流式输出中多个 mermaid/echarts block 相继完成渲染，短时间内的连续 DOM 替换加剧闪烁感。需要设计合理的占位符策略（预留高度估算、骨架屏、CSS transition 渐变过渡等）来消除闪烁 |
 
 ---
 
@@ -226,7 +226,68 @@ flowchart LR
 - **去重**：同一 block-id 在前后两次解析中内容未变化 → 跳过，不触发 Renderer。Mermaid / ECharts 渲染完成后即使 Markdown Parser 再次全量解析，也不会重复渲染
 - 异步 Renderer（Mermaid / ECharts）先插占位，渲染完成后替换
 - 保证多来源 block 按到达顺序插入
-- **清理**：接到 `stop` / `error` / `finish` 信号时，abort 所有进行中的异步渲染，移除未替换的占位符，丢弃未闭合的半成品 block
+- **清理 & AbortController 机制**：
+  - 每轮流式生成持有一个 `AbortController`，所有异步渲染任务（Mermaid / ECharts）接收其 `signal`
+  - `stop()` / `error` / `finish` → `controller.abort()` → 各异步任务捕获 `AbortError` 后立即取消并释放资源
+  - DOM Controller 收到 abort 后：移除所有未替换的占位符、丢弃未闭合的半成品 block
+  - `reset()` 重置 AbortController，为新一轮生成做准备
+  - **注意**：`mermaid.render()` 原生不支持 AbortSignal 传参，需通过竞态包装（`Promise.race` 与 abort Promise）或 `mermaid.parse()` + 手动中断实现可取消
+
+### 4.6 占位符策略
+
+为消除异步渲染块（Mermaid / ECharts）的视觉闪烁（挑战 #6），占位符不是简单的 spinner，而是一套完整的策略。
+
+#### 4.6.1 占位符也走 CardWrapper
+
+占位符阶段即使用 CardWrapper 包裹，与最终渲染结果共享相同的框体结构：
+
+```
+┌──────────────────────────────────────────┐
+│ CardWrapper（结构不变，贯穿占位→完成）     │
+│  ┌────────────────────────────────────┐  │
+│  │ 标题栏：图表类型标签 + 操作按钮      │  │
+│  │（占位阶段按钮置灰，完成后可用）      │  │
+│  ├────────────────────────────────────┤  │
+│  │ 内容区：                            │  │
+│  │  占位阶段 → 骨架屏 + 预估 min-height │  │
+│  │  完成阶段 → 实际 SVG / Canvas       │  │
+│  │  过渡方式 → CSS opacity cross-fade  │  │
+│  └────────────────────────────────────┘  │
+└──────────────────────────────────────────┘
+```
+
+替换只发生在内容区内部，外层 Card 框体和标题栏位置完全不变，避免了整体 DOM 结构突变导致的视觉跳动。
+
+#### 4.6.2 高度预估
+
+占位符设置 `min-height` 以预留接近最终结果的高度，防止替换瞬间的布局跳变（CLS）：
+
+| 图表类型 | 预估策略 | 典型 min-height |
+|----------|----------|----------------|
+| Mermaid | 统计 mermaid 代码中 `\n` 数量估算节点行数，每行约 40px；含 `subgraph` 时额外 +80px | 120–400px |
+| ECharts | 读取 option 中的 `width` / `height` 字段（若存在）；否则按图表类型设默认值 | 300–400px |
+| 兜底 | 无有效信息时使用通用默认值 | 300px |
+
+> 如果实际渲染结果高度超过预估值，CardWrapper 自然撑开，不会截断内容。
+
+#### 4.6.3 CSS Transition 渐变过渡
+
+占位符 → 实际内容的替换使用**交叉淡入淡出**（cross-fade），而非瞬间替换：
+
+- 内容区同时持有两个子节点（占位符 + 实际内容），CSS `position: absolute` 重叠
+- 占位符 `opacity: 1 → 0`，实际内容 `opacity: 0 → 1`
+- `transition: opacity 0.2s ease`
+- 过渡完成后移除占位符 DOM 节点
+
+避免使用 `innerHTML` 替换导致的瞬间闪烁。
+
+#### 4.6.4 连续异步块防抖
+
+流式输出中若短时间内多个 mermaid/echarts block 相继完成渲染，通过以下手段避免连续 DOM 抖动：
+
+1. **同一帧合并** — DOM Controller 在 rAF 回调中批量执行所有待替换的占位符，同一帧内的多次完成只触发一次 layout
+2. **最小展示时间**（可选，用户可配置） — 占位符至少展示 300ms，即使渲染在 50ms 内完成也不会瞬间闪过。通过 `Promise.all([renderPromise, delay(300ms)])` 实现
+3. **stagger 交错过渡** — 连续多个 block 完成时，每个延迟 50ms 依次开始过渡，避免视觉上的"同步跳动"
 
 ---
 
@@ -265,6 +326,7 @@ const renderer = new StreamingRenderer({
 // 核心方法
 renderer.handleSSEEvent(delta);   // 喂入 SSE delta 对象（流式消息）
 renderer.injectMessage(message);  // 注入非流式消息（tool_result 等）
+renderer.stop();                  // 中止当前流式传输（清理异步渲染 + 占位符）
 renderer.flush();                 // 强制消费缓冲
 renderer.reset();                 // 重置（新一轮对话）
 renderer.destroy();               // 销毁实例
@@ -287,26 +349,28 @@ renderer.destroy();               // 销毁实例
 ## 附录 B：目录结构
 
 ```
-src/streaming-renderer/
-├── index.js
-├── stream-controller.js
-├── incremental-parser.js
-├── block-router.js
-├── dom-controller.js
-├── renderers/
-│   ├── card-wrapper.js        # Code/Mermaid/ECharts 共享卡片容器
-│   ├── markdown-renderer.js
-│   ├── code-renderer.js
-│   ├── mermaid-renderer.js
-│   ├── echarts-renderer.js
-│   ├── thinking-renderer.js
-│   ├── tool-call-renderer.js
-│   └── tool-result-renderer.js
-└── utils/
-    ├── sanitize.js
-    ├── block-id.js
-    └── json-formatter.js
+src/
+├── index.ts
+├── types.ts                    # 核心类型定义
+├── stream-controller.ts
+├── incremental-parser.ts
+├── block-router.ts
+├── dom-controller.ts
+├── plugins/
+│   ├── markdown.ts
+│   ├── code-highlight.ts
+│   ├── mermaid.ts
+│   ├── echarts.ts
+│   ├── thinking-renderer.ts
+│   ├── tool-call.ts
+│   └── tool-result.ts
+└── shared/
+    ├── sanitize.ts
+    ├── block-id.ts
+    └── card-wrapper.ts         # Code/Mermaid/ECharts 共享卡片容器
 ```
+
+> 注：设计阶段的 `utils/json-formatter.js` 已合并到 `tool-result.ts` 中内联实现，无需独立文件。
 
 ## 附录 C：参考资料
 

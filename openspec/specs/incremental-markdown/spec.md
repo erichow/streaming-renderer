@@ -5,25 +5,32 @@
 
 ## Requirements
 
-### Requirement: Full re-parse on flush
-The system SHALL take all accumulated text and run `marked.parse()` to produce a complete block list.
+### Requirement: Stable-zone re-parse on flush
+The system SHALL find the last complete newline as the "stable zone" boundary, and run `marked.parse()` only on the stable portion of accumulated text.
 
-#### Scenario: Full re-parse
+#### Scenario: Stable-zone parsing
 - **WHEN** rAF flush triggers
-- **THEN** marked.parse() SHALL be called on the complete accumulated text
-- **THEN** a list of structured blocks SHALL be returned
+- **THEN** the system SHALL locate the last `\n` in the accumulated text as the stable boundary
+- **THEN** marked.parse() SHALL be called only on text up to that boundary
+- **THEN** any trailing incomplete line SHALL be retained in the buffer for the next frame
+- **THEN** a list of structured blocks SHALL be returned from the stable portion
+
+#### Scenario: No newline in buffer
+- **WHEN** the accumulated text contains no `\n`
+- **THEN** the entire text SHALL be treated as incomplete and retained in buffer
+- **THEN** no blocks SHALL be emitted from this flush
 
 ### Requirement: Incomplete block detection
 The system SHALL detect incomplete syntax blocks and exclude them from the parsed block list.
 
 #### Scenario: Unclosed code fence
-- **WHEN** text contains ```mermaid but no closing ```
-- **THEN** the mermaid code block SHALL NOT be emitted as a complete block
+- **WHEN** text contains an opening fence (e.g., ` ```mermaid`, ` ```javascript`, ` ```echarts`) without a closing ` ``` `
+- **THEN** the fenced block SHALL NOT be emitted as a complete block
 - **THEN** the incomplete content SHALL remain in the buffer for next frame
 
 #### Scenario: Fenced code emission on closure
-- **WHEN** previously unclosed ```mermaid receives the closing ```
-- **THEN** a mermaid block SHALL be emitted immediately
+- **WHEN** a previously unclosed fence receives the closing ` ``` `
+- **THEN** the corresponding code/mermaid/echarts block SHALL be emitted immediately
 - **THEN** the block SHALL be marked as `isComplete: true`
 
 ### Requirement: Text block emission

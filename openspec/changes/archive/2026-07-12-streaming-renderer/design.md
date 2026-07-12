@@ -8,8 +8,7 @@
 
 | 挑战 | 说明 |
 |------|------|
-| 流式输入 vs 块级语法 | Markdown 的代码块、表格在流未闭合时语法不完整，直接解析会闪烁 |
-| 增量渲染性能 | 每 token 触发完整解析 + DOM 更新不可行 |
+| 流式输入按 token 渲染 | 模型输出逐 token 流式到达，引擎必须实时增量渲染 UI。子问题：① 块级语法不完整（fence/表格未闭合时直接解析会闪烁）；② 增量渲染性能（每 token 全量解析 + DOM 更新不可行） |
 | 异构内容生命周期 | 文本/代码/Mermaid/ECharts/推理/工具调用的渲染时机和代价各不相同 |
 | 多来源 block 混合排序 | reasoning_content / tool_calls / content 三类数据源需按到达顺序交织插入 DOM |
 | 安全性 | 模型输出可能包含 XSS |
@@ -23,7 +22,7 @@
 - rAF 驱动消费，避免每 token 卡顿
 - block-id 手动管理 DOM 增量更新，不用 morphdom 等第三方 diff 库
 - 插件架构，核心零依赖，渲染器按需加载
-- 稳定的外部 API（StreamingRenderer 类 + handleSSEEvent / injectMessage / flush / reset / destroy）
+- 稳定的外部 API（StreamingRenderer 类 + handleSSEEvent / injectMessage / stop / flush / reset / destroy）
 - 所有渲染 HTML 经 DOMPurify 安全过滤
 
 **Non-Goals:**
@@ -74,12 +73,13 @@
 - 不像 setTimeout throttle 在后台 tab 仍会频繁触发
 - 每次只做一次解析 + 一次 DOM 批量更新
 
-### 6. 构建格式：UMD + ESM
+### 6. 构建格式：ESM + CJS
 
-**选择**：同时输出 UMD（`<script>` 标签直接引用）和 ESM（`import` 引用）。
+**选择**：输出 ESM（`import` 引用）和 CJS（`require` 引用），不输出 IIFE/UMD。
 
-- 纯 JS 库嵌入场景两种方式都需要覆盖
-- UMD 包提供全量功能（含所有插件），ESM 支持按需 tree-shaking
+- ESM 是现代浏览器和 bundler 的标准格式（`<script type="module">` + CDN import map 即可浏览器端使用）
+- CJS 覆盖 Node.js 场景
+- IIFE/UMD 会强制 esbuild 内联动态 `import()`（如 mermaid ~500KB、echarts ~1MB），产物体积过大（12MB+），不实用
 
 ## Architecture
 
@@ -138,6 +138,7 @@ const renderer = new StreamingRenderer({
 
 renderer.handleSSEEvent(delta)    // { content?: string, reasoning_content?: string, tool_calls?: [] }
 renderer.injectMessage(message)   // { role: "tool", tool_call_id: "...", content: "..." }
+renderer.stop()                   // 中止流式传输，清理异步渲染和占位符
 renderer.flush()                  // 强制消费缓冲
 renderer.reset()                  // 重置（下一轮对话）
 renderer.destroy()                // 销毁实例

@@ -44,6 +44,7 @@ export function codeHighlightPlugin(options?: CodeHighlightOptions): Plugin {
 
       return createCardWrapper({
         label: lang || 'code',
+        cardType: 'code',
         content: pre,
         showCopy: true,
         collapsible: opts.collapseThreshold > 0 && code.split('\n').length > opts.collapseThreshold,

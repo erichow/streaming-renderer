@@ -124,10 +124,10 @@
   font-size: 0.9em;
 }
 
-/* ── Thinking 块 ── */
+/* ── Thinking 块（视觉与 CardWrapper 统一） ── */
 .sr-thinking {
-  margin: 8px 0;
-  border: 1px solid #e8e8e8;
+  margin: 12px 0;
+  border: 1px solid #e0e0e0;
   border-radius: 8px;
   background: #fafafa;
 }
@@ -168,6 +168,64 @@
   color: #d32f2f;
   border-color: #ffcdd2;
   background: #fff5f5;
+}
+
+/* ── Skeleton / Shimmer 占位 ── */
+.sr-skeleton {
+  position: relative;
+  width: 100%;
+  min-height: 120px;
+  background: #f0f0f0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.sr-skeleton-shimmer {
+  position: absolute;
+  top: 0;
+  left: -150%;
+  width: 150%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.6) 50%,
+    transparent 100%
+  );
+  animation: sr-shimmer 1.5s ease-in-out infinite;
+}
+@keyframes sr-shimmer {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(200%); }
+}
+
+/* ── 异步渲染 fade-in ── */
+.sr-async-fade-in {
+  opacity: 0;
+  animation: sr-fade-in 0.25s ease forwards;
+}
+@keyframes sr-fade-in {
+  to { opacity: 1; }
+}
+
+/* ── Cross-fade 过渡容器 ── */
+.sr-crossfade-container {
+  position: relative;
+  overflow: hidden;
+}
+.sr-crossfade-placeholder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  opacity: 1;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.sr-crossfade-content {
+  position: relative;
+  width: 100%;
+  opacity: 0;
+  transition: opacity 0.2s ease;
 }
 
 /* ── Tool Call ── */
