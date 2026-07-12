@@ -38,7 +38,7 @@
       "imports": {
         "marked": "https://cdn.jsdelivr.net/npm/marked@12.0.2/lib/marked.esm.js",
         "highlight.js": "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/es/highlight.min.js",
-        "dompurify": "https://cdn.jsdelivr.net/npm/dompurify@3.4.12/dist/purify.es.min.js",
+        "dompurify": "https://cdn.jsdelivr.net/npm/dompurify@3.4.12/dist/purify.es.mjs",
         "mermaid": "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs",
         "echarts": "https://cdn.jsdelivr.net/npm/echarts@6/dist/echarts.esm.min.js"
       }
@@ -84,7 +84,7 @@
           { index: 0, id: 'call_1', function: { name: 'search_docs', arguments: '{"query":"streaming renderer architecture"}' } }
         ]
       },
-      { content: '以上就是完整的方案设计。还有什么需要补充的吗？' },
+      { content: '以上就是完整的方案设计。还有什么需要补充的吗？', finish_reason: 'stop' },
     ]
 
     let streamIndex = 0

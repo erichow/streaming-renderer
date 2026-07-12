@@ -18,6 +18,7 @@ import { IncrementalParser } from './incremental-parser'
 import { BlockRouter } from './block-router'
 import { DomController } from './dom-controller'
 import { resetBlockIdCounter } from './shared/block-id'
+import { initSanitize } from './shared/sanitize'
 
 export type { SSEDelta, Block, Plugin, StreamingRendererOptions } from './types'
 export { markdownPlugin } from './plugins/markdown'
@@ -45,6 +46,14 @@ export class StreamingRenderer {
     this.controller = new StreamController((blocks) => {
       this.handleFlush(blocks)
     })
+
+    // 异步加载 DOMPurify，后续 sanitizeHtml 自动使用
+    initSanitize().catch(() => {})
+
+    // 透传插件配置
+    if (options.pluginConfig) {
+      this.router.setPluginConfig(options.pluginConfig)
+    }
 
     // 注册初始插件
     if (options.plugins) {
@@ -110,17 +119,30 @@ export class StreamingRenderer {
 
   // ─── private ──────────────────────────────────────
 
-  private handleFlush(blocks: Block[]): void {
+  private async handleFlush(blocks: Block[]): Promise<void> {
     for (const block of blocks) {
+      if (block.type === 'tool_call') {
+        // 触发 onToolCall 生命周期回调
+        this.options.onToolCall?.({
+          index: (block.meta?.index as number) ?? 0,
+          id: (block.meta?.toolCallId as string) || undefined,
+          type: 'function',
+          function: {
+            name: (block.meta?.name as string) || undefined,
+            arguments: (block.meta?.arguments as string) || '',
+          },
+        })
+      }
+
       if (block.type === 'markdown') {
         // 交给 IncrementalParser 解析
         const text = this.controller.getContentBuffer()
         const parsedBlocks = this.parser.parse(text)
         for (const pb of parsedBlocks) {
-          this.renderBlock(pb)
+          await this.renderBlock(pb)
         }
       } else {
-        this.renderBlock(block)
+        await this.renderBlock(block)
       }
     }
   }

@@ -7,6 +7,13 @@ import { generateBlockId } from './shared/block-id'
 
 export class BlockRouter {
   private plugins = new Map<Block['type'], Plugin>()
+  /** 按 type 存储的插件配置（来自 new StreamingRenderer({ pluginConfig })） */
+  private pluginConfig: Record<string, Record<string, unknown>> = {}
+
+  /** 设置插件配置 */
+  setPluginConfig(config: Record<string, Record<string, unknown>>): void {
+    this.pluginConfig = config
+  }
 
   /** 注册一个插件 */
   register(plugin: Plugin): void {
@@ -40,7 +47,7 @@ export class BlockRouter {
     }
 
     try {
-      const el = await plugin.render(block)
+      const el = await plugin.render(block, this.pluginConfig[block.type])
       return el
     } catch (err) {
       console.error(`[BlockRouter] Error rendering block type "${block.type}":`, err)
@@ -52,7 +59,7 @@ export class BlockRouter {
   update(block: Block, el: HTMLElement): void {
     const plugin = this.plugins.get(block.type)
     if (plugin?.update) {
-      plugin.update(el, block)
+      plugin.update(el, block, this.pluginConfig[block.type])
     }
   }
 

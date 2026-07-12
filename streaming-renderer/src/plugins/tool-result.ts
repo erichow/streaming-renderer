@@ -19,7 +19,7 @@ export function toolResultPlugin(): Plugin {
   return {
     type: 'tool_result',
 
-    render(block: Block): HTMLElement {
+    async render(block: Block): Promise<HTMLElement> {
       const toolCallId = (block.meta?.toolCallId as string) || ''
       const content = block.source
 
@@ -40,10 +40,19 @@ export function toolResultPlugin(): Plugin {
       if (isJson(content)) {
         const pre = document.createElement('pre')
         pre.className = 'sr-tool-result-json'
+        const formatted = (() => {
+          try { return JSON.stringify(JSON.parse(content), null, 2) }
+          catch { return content }
+        })()
+
+        // 尝试使用 highlight.js 做 JSON 语法高亮（optional peerDependency）
         try {
-          pre.textContent = JSON.stringify(JSON.parse(content), null, 2)
+          const hljs = await import('highlight.js')
+          const hl = (hljs.default || hljs) as any
+          pre.innerHTML = hl.highlight(formatted, { language: 'json' }).value
         } catch {
-          pre.textContent = content
+          // highlight.js 未安装或高亮失败，回退到纯文本
+          pre.textContent = formatted
         }
         body.appendChild(pre)
       } else if (content.includes('\n') || content.includes('#')) {

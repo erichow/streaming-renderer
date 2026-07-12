@@ -64,6 +64,18 @@ export function createCardWrapper(opts: CardWrapperOptions): HTMLElement {
         return
       }
 
+      // SVG 内容 → image/svg+xml
+      if (content.trimStart().startsWith('<svg')) {
+        const blob = new Blob([content], { type: 'image/svg+xml' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `${opts.label}.svg`
+        a.click()
+        URL.revokeObjectURL(url)
+        return
+      }
+
       // 纯文本内容 → Blob
       const blob = new Blob([content], { type: 'text/plain' })
       const url = URL.createObjectURL(blob)

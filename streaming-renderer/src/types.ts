@@ -7,6 +7,8 @@ export interface SSEDelta {
   content?: string
   reasoning_content?: string
   tool_calls?: ToolCallDelta[]
+  /** 流结束标记，如 "stop" / "tool_calls" / "length"。tool_calls 在此到达时才 flush */
+  finish_reason?: string
 }
 
 export interface ToolCallDelta {
@@ -50,10 +52,10 @@ export interface Block {
 export interface Plugin {
   /** Unique type identifier (matches BlockType) */
   type: BlockType
-  /** Render a block to an HTMLElement (sync or async) */
+  /** Render a block to an HTMLElement (sync or async). Second arg is the per-type pluginConfig. */
   render(block: Block, options?: Record<string, unknown>): HTMLElement | Promise<HTMLElement>
-  /** Optional: update an existing element with new block content */
-  update?(el: HTMLElement, block: Block): void
+  /** Optional: update an existing element with new block content. Third arg is the per-type pluginConfig. */
+  update?(el: HTMLElement, block: Block, options?: Record<string, unknown>): void
 }
 
 // ─── Lifecycle events ───────────────────────────────

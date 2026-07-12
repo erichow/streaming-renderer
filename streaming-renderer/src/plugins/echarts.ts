@@ -20,10 +20,6 @@ export function echartsPlugin(options?: EChartsPluginOptions): Plugin {
     type: 'echarts',
 
     async render(block: Block): Promise<HTMLElement> {
-      const placeholder = document.createElement('div')
-      placeholder.textContent = '⏳ 渲染 ECharts 图表...'
-      placeholder.className = 'sr-echarts-loading'
-
       try {
         // 校验 JSON
         let option: any
@@ -35,12 +31,17 @@ export function echartsPlugin(options?: EChartsPluginOptions): Plugin {
 
         const echarts = await import('echarts')
 
-        // 创建容器
+        // 创建容器，初始化前显示加载状态
         const chartContainer = document.createElement('div')
         chartContainer.style.width = '100%'
         chartContainer.style.height = '400px'
+        chartContainer.textContent = '⏳ 加载图表...'
+        chartContainer.style.display = 'flex'
+        chartContainer.style.alignItems = 'center'
+        chartContainer.style.justifyContent = 'center'
+        chartContainer.style.color = '#999'
 
-        // 包裹成卡片（先返回，图表后续 init）
+        // 包裹成卡片
         const card = createCardWrapper({
           label: 'echarts',
           content: chartContainer,
@@ -48,25 +49,50 @@ export function echartsPlugin(options?: EChartsPluginOptions): Plugin {
           downloadContent: () => chartContainer.querySelector('canvas')?.toDataURL('image/png') || '',
         })
 
-        // 延迟初始化（需要等 DOM 插入后才能获取尺寸）
-        requestAnimationFrame(() => {
-          if (!chartContainer.isConnected) return
-          const mod = echarts as any
-          const chart = mod.init(chartContainer, opts.theme)
-          chart.setOption(option)
-          // 响应式
-          const resize = () => chart.resize()
-          window.addEventListener('resize', resize)
-          // 清理
-          const observer = new MutationObserver(() => {
-            if (!chartContainer.isConnected) {
-              chart.dispose()
-              window.removeEventListener('resize', resize)
-              observer.disconnect()
-            }
-          })
-          observer.observe(chartContainer, { childList: true })
-        })
+        // 返回卡片后，DomController 会通过 .then() 微任务将其插入 DOM。
+        // 下一个 rAF 触发时卡片已在 DOM 中，此时初始化图表。
+        // 用 MutationObserver 检测 DOM 连接状态，确保在插入后立即初始化。
+        const initChart = () => {
+          if (!chartContainer.isConnected) {
+            // 尚未插入 DOM，等待下一个 rAF
+            requestAnimationFrame(initChart)
+            return
+          }
+
+          // 清除加载状态
+          chartContainer.textContent = ''
+          chartContainer.style.display = ''
+          chartContainer.style.alignItems = ''
+          chartContainer.style.justifyContent = ''
+          chartContainer.style.color = ''
+
+          try {
+            const mod = echarts as any
+            const chart = mod.init(chartContainer, opts.theme)
+            chart.setOption(option)
+
+            // 响应式
+            const resize = () => chart.resize()
+            window.addEventListener('resize', resize)
+
+            // 清理
+            const observer = new MutationObserver(() => {
+              if (!chartContainer.isConnected) {
+                chart.dispose()
+                window.removeEventListener('resize', resize)
+                observer.disconnect()
+              }
+            })
+            observer.observe(chartContainer, { childList: true })
+          } catch (err) {
+            console.error('[ECharts] Chart init failed:', err)
+            chartContainer.textContent = '⚠️ 图表渲染失败'
+            chartContainer.style.color = '#d32f2f'
+          }
+        }
+
+        // rAF 在 .then() 微任务之后触发，此时卡片已插入 DOM
+        requestAnimationFrame(initChart)
 
         return card
       } catch (err) {

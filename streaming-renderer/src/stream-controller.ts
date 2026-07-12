@@ -25,6 +25,8 @@ export class StreamController {
   private toolCallBuf = new Map<number, PendingToolCall>()
   /** 标记当前是否在推理阶段 */
   private reasoningActive = false
+  /** 推理开始时间戳（ms），用于计算耗时 */
+  private reasoningStartTime = 0
   /** 是否已有首个 content delta 到达（用于 flush reasoning） */
   private contentStarted = false
 
@@ -41,6 +43,10 @@ export class StreamController {
   push(delta: SSEDelta): void {
     // 1. reasoning_content
     if (delta.reasoning_content) {
+      if (!this.reasoningActive) {
+        // 推理阶段开始，记录起始时间
+        this.reasoningStartTime = performance.now()
+      }
       this.reasoningBuf += delta.reasoning_content
       this.reasoningActive = true
       if (!this.contentStarted) {
@@ -63,13 +69,16 @@ export class StreamController {
       this.scheduleFlush()
     }
 
-    // 3. tool_calls
+    // 3. tool_calls — 累积参数，等 finish_reason 到达再统一 flush
     if (delta.tool_calls && delta.tool_calls.length > 0) {
       for (const tc of delta.tool_calls) {
         this.accumulateToolCall(tc)
       }
-      // tool_calls 即使不完整也立即产出（标记为未完成）
-      this.flushToolCalls()
+    }
+
+    // 4. finish_reason — 流结束，flush 所有已累积的 tool_calls
+    if (delta.finish_reason) {
+      this.flushToolCalls(/* isComplete */ true)
     }
   }
 
@@ -77,8 +86,8 @@ export class StreamController {
   flush(): void {
     const blocks: Block[] = []
 
-    // flush 尚在推理阶段的内容
-    if (this.reasoningBuf) {
+    // flush 尚在推理阶段的内容（仅在推理 active 时产出，避免完成后重复推送）
+    if (this.reasoningActive && this.reasoningBuf) {
       blocks.push(this.makeThinkingBlock(this.reasoningBuf, false))
     }
 
@@ -97,8 +106,9 @@ export class StreamController {
     if (blocks.length > 0) {
       this.onFlush(blocks)
     }
-
-    this.clearTextBuffers()
+    // 注意：不在此处清空 contentBuf / reasoningBuf，
+    // contentBuf 需保留全量文本给 IncrementalParser 做"全量解析、增量渲染"；
+    // reasoningBuf 由 flushReasoning() 在 content 到达时清空。
   }
 
   /** 重置所有状态（新对话） */
@@ -106,6 +116,7 @@ export class StreamController {
     this.clearTextBuffers()
     this.toolCallBuf.clear()
     this.reasoningActive = false
+    this.reasoningStartTime = 0
     this.contentStarted = false
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId)
@@ -139,7 +150,7 @@ export class StreamController {
 
   private makeThinkingBlock(text: string, isComplete: boolean): Block {
     return {
-      id: '', // 由 block-router 分配
+      id: 'thinking', // 固定 id，确保同一次对话中推理块始终更新同一个 DOM 元素
       type: 'thinking',
       isComplete,
       source: text,
@@ -150,8 +161,9 @@ export class StreamController {
   }
 
   private getReasoningDuration(): number {
-    // 简单实现：下次完善
-    return 0
+    if (!this.reasoningStartTime) return 0
+    // 返回秒数，保留一位小数
+    return Math.round((performance.now() - this.reasoningStartTime) / 100) / 10
   }
 
   private accumulateToolCall(delta: ToolCallDelta): void {
@@ -166,7 +178,7 @@ export class StreamController {
     this.toolCallBuf.set(delta.index, existing)
   }
 
-  private flushToolCalls(): void {
+  private flushToolCalls(isComplete = false): void {
     const blocks: Block[] = []
     // 按 index 排序产出
     const indices = [...this.toolCallBuf.keys()].sort((a, b) => a - b)
@@ -175,7 +187,7 @@ export class StreamController {
       blocks.push({
         id: '', // 由 router 分配
         type: 'tool_call',
-        isComplete: true,
+        isComplete,
         source: JSON.stringify({ name: tc.name, arguments: tc.args }),
         meta: {
           toolCallId: tc.id,
@@ -188,6 +200,8 @@ export class StreamController {
     if (blocks.length > 0) {
       this.onFlush(blocks)
     }
+    // 清空已产出的缓冲，避免下次 flush 重复产出
+    this.toolCallBuf.clear()
   }
 
   private clearTextBuffers(): void {

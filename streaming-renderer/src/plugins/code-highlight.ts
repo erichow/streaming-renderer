@@ -11,9 +11,13 @@ import { createCardWrapper } from '../shared/card-wrapper'
 
 export interface CodeHighlightOptions {
   theme?: string
+  /** 代码块超过此行数时显示展开/收起按钮。默认 20，设为 0 禁用折叠 */
+  collapseThreshold?: number
 }
 
 export function codeHighlightPlugin(options?: CodeHighlightOptions): Plugin {
+  const opts = { collapseThreshold: 20, ...options }
+
   return {
     type: 'code',
 
@@ -42,7 +46,7 @@ export function codeHighlightPlugin(options?: CodeHighlightOptions): Plugin {
         label: lang || 'code',
         content: pre,
         showCopy: true,
-        collapsible: code.split('\n').length > 20,
+        collapsible: opts.collapseThreshold > 0 && code.split('\n').length > opts.collapseThreshold,
       })
     },
 
