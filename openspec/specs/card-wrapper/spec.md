@@ -1,9 +1,4 @@
-# Card Wrapper Specification
-
-## Purpose
-Card 共享容器组件，为 code / mermaid / echarts 三类 block 提供统一的卡片容器：标题栏（语言/图表类型标签）、工具栏（复制/下载/展开收起）、内容区。同时支持占位状态，为异步渲染块（mermaid / echarts）提供无闪烁的占位→完成过渡。
-
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Card structure
 The system SHALL render a Card with three zones: title bar, toolbar, and content area.

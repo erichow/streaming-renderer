@@ -1,17 +1,7 @@
-# Mermaid Render Specification
+## MODIFIED Requirements
 
-## Purpose
-Mermaid 图表渲染插件，检测 ````mermaid` fence 并异步调用 mermaid.render() 生成 SVG，渲染期间显示占位符，出错时展示源码回退。
-
-## Requirements
-
-### Requirement: Async Mermaid rendering
-The system SHALL detect ```mermaid fenced blocks and render them asynchronously using the mermaid library.
-
-#### Scenario: Mermaid block detection
-- **WHEN** text contains ````mermaid\ngraph TD\n  A-->B\n````
-- **THEN** a mermaid block SHALL be created
-- **THEN** mermaid.render() SHALL be called asynchronously
+### Requirement: Async Mermaid rendering — placeholder updated
+*(Placeholder scenario expanded to reference placeholder-strategy + CardWrapper)*
 
 #### Scenario: Placeholder during render
 - **WHEN** mermaid block is being rendered
@@ -26,20 +16,14 @@ The system SHALL detect ```mermaid fenced blocks and render them asynchronously 
 - **THEN** the rendered SVG SHALL be inserted into the CardWrapper content area
 - **THEN** the toolbar buttons SHALL become enabled
 
-#### Scenario: Render error handling
-- **WHEN** mermaid.render() fails (syntax error, unsupported diagram)
-- **THEN** the placeholder SHALL show an error message with the diagram source code
+## ADDED Requirements
+
+### Requirement: XSS filtering for mermaid source
+The system SHALL sanitize mermaid source code before passing to mermaid.render().
 
 #### Scenario: XSS filtering
 - **WHEN** mermaid source code contains `<script`, `<iframe`, or `onerror=` payloads
 - **THEN** the source SHALL be sanitized to remove or escape dangerous tags before passing to mermaid.render()
-- **THEN** mermaid SHALL be initialized with `htmlLabels: false` so labels render as SVG `<text>` / `<tspan>` (not `<foreignObject>` whose XHTML namespace content DOMPurify strips)
+- **THEN** mermaid SHALL be initialized with `htmlLabels: false` to produce SVG `<text>` elements instead of `<foreignObject>` (which contains XHTML namespace content that DOMPurify strips)
 - **THEN** the resulting SVG SHALL pass through DOMPurify before DOM insertion
-- **THEN** DOMPurify SHALL be called with SVG tags (`svg`, `g`, `path`, `rect`, `circle`, `text`, …) and SVG attributes (`viewBox`, `fill`, `stroke`, `d`, …) in the allowlist so the SVG markup is preserved
-
-### Requirement: Card wrapper integration
-Mermaid charts SHALL be rendered inside a CardWrapper with chart type label and download button.
-
-#### Scenario: Download SVG
-- **WHEN** rendered mermaid chart has download button and user clicks it
-- **THEN** the SVG SHALL be downloaded as a file
+- **THEN** DOMPurify SHALL be called with SVG tags (`svg`, `g`, `path`, `rect`, `circle`, `text`, `tspan`, …) and SVG attributes (`viewBox`, `fill`, `stroke`, `d`, `points`, …) in the allowlist so the SVG markup is preserved

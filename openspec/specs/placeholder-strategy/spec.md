@@ -1,9 +1,4 @@
-# Placeholder Strategy Specification
-
-## Purpose
-异步渲染块（Mermaid / ECharts）的占位符策略规范，定义占位符的结构、高度预估、CSS 过渡动画以及连续异步块防抖机制，消除流式渲染过程中的视觉闪烁。
-
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Placeholder wraps in CardWrapper
 Async block placeholders SHALL be rendered inside the same CardWrapper structure as the final output, ensuring the outer frame does not shift during replacement.
@@ -26,9 +21,8 @@ The system SHALL estimate the rendered height to set a `min-height` on the place
 #### Scenario: Mermaid height estimation
 - **WHEN** a mermaid block arrives
 - **THEN** the system SHALL count newline characters (`\n`) in the mermaid source to estimate node count
-- **THEN** min-height SHALL be set to `max(200px, lineCount * 90px)`
-- **THEN** if the source contains `subgraph`, an additional 120px SHALL be added
-- **THEN** the skeleton placeholder SHALL fill the full estimated height via inline `height` style (not just CSS `min-height`), so the shimmer covers the entire card body
+- **THEN** min-height SHALL be set to `max(120px, lineCount * 40px)`
+- **THEN** if the source contains `subgraph`, an additional 80px SHALL be added
 
 #### Scenario: ECharts height estimation
 - **WHEN** an echarts block arrives

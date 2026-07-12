@@ -1,9 +1,4 @@
-# External API Specification
-
-## Purpose
-`StreamingRenderer` 实例的外部 API 规范，定义构造函数配置、核心方法和生命周期回调，供宿主应用调用。
-
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Constructor and plugin registration
 The system SHALL accept a configuration object at construction time with target element, plugin list, and per-plugin options.
